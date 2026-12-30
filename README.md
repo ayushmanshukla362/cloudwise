@@ -120,7 +120,7 @@ To support **800 concurrent/active users** cleanly:
 
 ## 7. Important Links
 
-- **GitHub Repository URL:** `[YOUR_GITHUB_REPO_URL]`
+- **GitHub Repository URL:** https://github.com/ayushmanshukla362/cloudwise
 - **Live Deployment URL:** `[YOUR_VERCEL_LIVE_URL]`
 - **Demo Video URL:** `[YOUR_DEMO_VIDEO_URL]`
 
