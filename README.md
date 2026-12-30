@@ -121,7 +121,7 @@ To support **800 concurrent/active users** cleanly:
 ## 7. Important Links
 
 - **GitHub Repository URL:** https://github.com/ayushmanshukla362/cloudwise
-- **Live Deployment URL:** `[YOUR_VERCEL_LIVE_URL]`
+- **Live Deployment URL:** https://cloudwise-topaz-eight.vercel.app
 - **Demo Video URL:** `[YOUR_DEMO_VIDEO_URL]`
 
 ---
