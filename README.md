@@ -1,36 +1,133 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CloudWise — Cloud Hackathon 2026 (Problem 2)
 
-## Getting Started
+## 1. Project Overview
 
-First, run the development server:
+- **Project Name:** CloudWise
+- **Student Name:** Ayushman Shukla
+- **Roll Number:** 2500320100388
+- **Problem Statement:** Problem 2 — Cloud Workload Advisor, Cost Estimator & Elasticity Simulator
+- **Summary:** CloudWise is a simple, beginner-friendly web application that helps teams choose the right cloud service model (`IaaS`, `PaaS`, `SaaS`) and deployment model (`Public`, `Private`, `Hybrid`, `Community`), compares monthly hosting costs across five options using the ABES Cloud rate card, simulates 24-hour auto-scaling with a 1-hour scale-up delay and SLA breach detection, and persists shareable scenarios in Neon PostgreSQL.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+---
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 2. System Parameters
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+All pricing and simulation constants are stored in a single configuration file: [`src/config/cloudwise.ts`](src/config/cloudwise.ts).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Parameter | Value |
+|---|---|
+| Target Utilisation | 70% (`0.70`) |
+| Minimum Instances | 1 |
+| Scale-Up Delay | 1 hour |
+| Monthly Duration | 720 hours (30 days × 24 hours) |
 
-## Learn More
+### ABES Cloud Rate Card
 
-To learn more about Next.js, take a look at the following resources:
+| Option | Price | Capacity |
+|---|---|---|
+| IaaS Small | ₹4/hour | 100 req/s |
+| IaaS Medium | ₹8/hour | 200 req/s |
+| IaaS Large | ₹16/hour | 400 req/s |
+| Reserved IaaS | 40% discount (charged for all 720 hours) | Same as IaaS |
+| PaaS | ₹6/hour | 150 req/s |
+| SaaS | ₹150/user/month | Unlimited |
+| On-premise | ₹2,40,000/server over 36 months + ₹3,000/month upkeep | 400 req/s |
+| Storage | ₹2/GB-month | — |
+| Data transfer | ₹5/GB | — |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 3. Technical Architecture
 
-## Deploy on Vercel
+![CloudWise Architecture Diagram](./architecture-diagram.png)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **Frontend:** Next.js (App Router) with TypeScript, Tailwind CSS, and Recharts for cost and elasticity charts.
+- **Calculation & Recommendation Engine (`src/lib/`):** Separated from UI components:
+  - `recommendations.ts`: Rule-based service model and deployment model recommendations.
+  - `costs.ts`: Monthly compute, storage, transfer, and total cost calculation across all 5 options.
+  - `elasticity.ts`: 24-hour scaling simulation using `max(1, ceil(rps / (capacity × 0.70)))`, 1-hour scale-up delay, waste percentage, monthly savings, and SLA breach detection.
+- **API Layer (`src/app/`):**
+  - `POST /api/estimate`
+  - `GET /health`
+  - `GET /api/scenarios`, `POST /api/scenarios`, `GET /api/scenarios/[id]`
+- **Database:** Neon PostgreSQL (`@neondatabase/serverless`) storing saved scenarios in the `scenarios` table with shareable `/scenario/{id}` routes.
+- **Hosting:** Vercel Hobby (free tier).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## 4. Proof of Zero Cost
+
+CloudWise uses strictly free-tier services with no paid plans or payment details required:
+
+- **Next.js / TypeScript / Tailwind CSS / Recharts:** Open-source libraries (₹0).
+- **Neon PostgreSQL Free Tier:** 0.5 GB storage, serverless compute, no credit card required (₹0).
+- **Vercel Hobby Tier:** Free hosting for personal/hackathon Next.js apps and serverless API routes (₹0).
+- **GitHub:** Free public repository hosting (₹0).
+
+---
+
+## 5. Scaling to 800 Users
+
+To support **800 concurrent/active users** cleanly:
+
+1. **Application Tier (Vercel Serverless):** Next.js stateless API routes (`POST /api/estimate`, `GET /api/scenarios`) scale horizontally per request with zero server management.
+2. **Database Tier (Neon PostgreSQL):** Using `@neondatabase/serverless` over HTTP/WebSockets avoids connection-pool exhaustion under 800-user bursts.
+3. **Workload Sizing Example (800 users):**
+   - Assuming ~0.5 req/s per active user at peak = **400 req/s** peak traffic.
+   - Using **IaaS Medium** (200 req/s raw, 140 req/s at 70% target): `ceil(400 / 140) = 3 instances` at peak.
+   - Using **IaaS Large** (400 req/s raw, 280 req/s at 70% target): `ceil(400 / 280) = 2 instances` at peak.
+   - For **SaaS**, cost scales linearly at `800 × ₹150 = ₹1,20,000/month` compute, making **PaaS** or **Elastic IaaS** significantly cheaper at 800 users.
+
+---
+
+## 6. Setup Instructions and API Endpoints
+
+### Local Setup
+
+1. Clone the repository and install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env.local` and fill in your Neon PostgreSQL `DATABASE_URL` and `STUDENT_ROLL_NO`:
+   ```bash
+   cp .env.example .env.local
+   ```
+3. Start the development server:
+   ```bash
+   npm run dev
+   ```
+4. Open `http://localhost:3000`.
+
+### API Endpoints
+
+- **`POST /api/estimate`**
+  Accepts workload JSON (`users`, `workloadType`, `trafficCurve` [24 numbers], `storageGb`, `dataTransferGb`, `osControlRequired`, `campusOnly`, optional `iaasTier`) and returns `recommendations`, `costs`, `elasticity`, and `slaBreach`.
+- **`GET /health`**
+  Returns:
+  ```json
+  {
+    "roll_no": "YOUR_ROLL_NUMBER",
+    "problem": 2,
+    "commit": "YOUR_GIT_COMMIT_HASH"
+  }
+  ```
+- **`GET /api/scenarios`** & **`POST /api/scenarios`**
+  Lists saved scenarios or saves a new scenario to Neon PostgreSQL.
+- **`GET /api/scenarios/{id}`**
+  Fetches a single saved scenario by ID.
+
+---
+
+## 7. Important Links
+
+- **GitHub Repository URL:** `[YOUR_GITHUB_REPO_URL]`
+- **Live Deployment URL:** `[YOUR_VERCEL_LIVE_URL]`
+- **Demo Video URL:** `[YOUR_DEMO_VIDEO_URL]`
+
+---
+
+## 8. Declaration of Individual Work and AI Tools Used
+
+I, **Ayushman Shukla** (Roll Number: **2500320100388**), declare that this project was built for Cloud Hackathon 2026 (Problem 2) and that I understand all calculation logic, API routes, database persistence, and UI components so I can explain them during the viva.
+
+- **AI Tools Used:** Antigravity AI coding assistant was used to scaffold the Next.js TypeScript project, generate UI components, and verify calculations.
